@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Predictive Maintenance Classifier</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <div class="page-wrapper">
+
+    <!-- ── Header ─────────────────────────────────────────────────────── -->
+    <header>
+      <div class="header-inner">
+        <span class="header-icon">⚙️</span>
+        <div>
+          <h1>Predictive Maintenance</h1>
+          <p class="subtitle">Machine Failure Classifier &mdash; CS 480</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+
+      <!-- ── Result banner (shown after a prediction) ───────────────── -->
+      {% if result is not none %}
+        {% if result.prediction == 1 %}
+          <div class="result-banner failure">
+            <div class="result-icon">⚠️</div>
+            <div class="result-body">
+              <h2>Failure Predicted</h2>
+              <p>
+                The model predicts this machine is likely to fail.<br />
+                <strong>Failure probability: {{ result.probability }}%</strong>
+                (threshold: {{ result.threshold }}%)
+              </p>
+              <p class="result-meta">Model: {{ result.model_name }}</p>
+            </div>
+          </div>
+        {% else %}
+          <div class="result-banner normal">
+            <div class="result-icon">✅</div>
+            <div class="result-body">
+              <h2>No Failure Detected</h2>
+              <p>
+                The model predicts this machine will operate normally.<br />
+                <strong>Failure probability: {{ result.probability }}%</strong>
+                (threshold: {{ result.threshold }}%)
+              </p>
+              <p class="result-meta">Model: {{ result.model_name }}</p>
+            </div>
+          </div>
+        {% endif %}
+      {% endif %}
+
+      <!-- ── Error message ──────────────────────────────────────────── -->
+      {% if error %}
+        <div class="error-banner">
+          <strong>⛔ Input Error:</strong> {{ error }}
+        </div>
+      {% endif %}
+
+      <!-- ── Input Form ─────────────────────────────────────────────── -->
+      <div class="card">
+        <h2 class="card-title">Enter Machine Sensor Data</h2>
+        <p class="card-desc">
+          Fill in the current readings for your machine. All fields are required.
+        </p>
+
+        <form method="POST" action="/" novalidate>
+
+          <!-- Machine Type -->
+          <div class="form-group">
+            <label for="type">Machine Type</label>
+            <select id="type" name="type" required>
+              <option value="" disabled {% if not form_values %}selected{% endif %}>
+                Select type…
+              </option>
+              {% for t in type_values %}
+                <option value="{{ t }}"
+                  {% if form_values.get('type') == t %}selected{% endif %}>
+                  {{ t }}
+                  {% if t == 'L' %}&mdash; Low quality
+                  {% elif t == 'M' %}&mdash; Medium quality
+                  {% else %}&mdash; High quality{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+            <span class="hint">The quality grade of the machine (L / M / H)</span>
+          </div>
+
+          <!-- Numeric sensors — 2-column grid -->
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label for="air_temp">Air Temperature (K)</label>
+              <input
+                type="number" id="air_temp" name="air_temp"
+                step="0.1" min="250" max="400"
+                placeholder="e.g. 298.1"
+                value="{{ form_values.get('air_temp', '') }}"
+                required />
+              <span class="hint">Typical range: 295 &ndash; 305 K</span>
+            </div>
+
+            <div class="form-group">
+              <label for="process_temp">Process Temperature (K)</label>
+              <input
+                type="number" id="process_temp" name="process_temp"
+                step="0.1" min="250" max="400"
+                placeholder="e.g. 308.6"
+                value="{{ form_values.get('process_temp', '') }}"
+                required />
+              <span class="hint">Typical range: 305 &ndash; 315 K</span>
+            </div>
+
+            <div class="form-group">
+              <label for="rpm">Rotational Speed (RPM)</label>
+              <input
+                type="number" id="rpm" name="rpm"
+                step="1" min="0" max="5000"
+                placeholder="e.g. 1551"
+                value="{{ form_values.get('rpm', '') }}"
+                required />
+              <span class="hint">Typical range: 1168 &ndash; 2886 RPM</span>
+            </div>
+
+            <div class="form-group">
+              <label for="torque">Torque (Nm)</label>
+              <input
+                type="number" id="torque" name="torque"
+                step="0.1" min="0" max="300"
+                placeholder="e.g. 42.8"
+                value="{{ form_values.get('torque', '') }}"
+                required />
+              <span class="hint">Typical range: 3.8 &ndash; 76.6 Nm</span>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="tool_wear">Tool Wear (min)</label>
+              <input
+                type="number" id="tool_wear" name="tool_wear"
+                step="1" min="0" max="500"
+                placeholder="e.g. 108"
+                value="{{ form_values.get('tool_wear', '') }}"
+                required />
+              <span class="hint">Total minutes the tool has been in use (0 &ndash; 253 min typical)</span>
+            </div>
+
+          </div><!-- /form-grid -->
+
+          <button type="submit" class="btn-predict">Predict Failure</button>
+
+        </form>
+      </div>
+
+      <!-- ── Info footer card ───────────────────────────────────────── -->
+      <div class="card info-card">
+        <h3>How it works</h3>
+        <ul>
+          <li>Enter the six sensor readings from your machine above.</li>
+          <li>The <strong>Random Forest</strong> model (trained on 10,000 records) estimates the probability of failure.</li>
+          <li>If that probability exceeds <strong>45%</strong>, a failure is predicted.</li>
+          <li>The threshold was chosen to maximize the F1-score on training data.</li>
+        </ul>
+      </div>
+
+    </main>
+
+    <footer>
+      <p>CS 480 Final Project &mdash; Predictive Maintenance Failure Classifier</p>
+    </footer>
+
+  </div><!-- /page-wrapper -->
+
+</body>
+</html>
